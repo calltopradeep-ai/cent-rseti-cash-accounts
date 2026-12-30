@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cent RSETI Dhule | Login Test</title>
+<style>
+:root{--navy:#102b4e;--gold:#d6ad55;--ink:#182638;--muted:#64748b;--line:#dbe3ed;--bg:#f3f6fa}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:linear-gradient(135deg,#edf2f8,#f8f9fb);font:15px Arial,sans-serif;color:var(--ink);padding:20px}
+.panel{width:min(100%,430px);background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 14px 38px #102b4e18;overflow:hidden}
+.top{background:var(--navy);color:white;padding:25px 26px;border-bottom:4px solid var(--gold)}.top h1{font-size:21px;margin:0 0 7px}.top p{margin:0;color:#dbe6f2;font-size:13px}
+main{padding:26px}.field{margin:0 0 17px}label{display:block;font-weight:700;font-size:13px;margin-bottom:7px}input{width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:9px;font-size:15px}input:focus{outline:2px solid #c4d5e9;border-color:var(--navy)}button{width:100%;padding:13px;border:0;border-radius:9px;background:var(--navy);color:#fff;font-weight:700;font-size:15px;cursor:pointer}button:disabled{opacity:.65;cursor:wait}#message{margin-top:17px;padding:12px;border-radius:9px;display:none;line-height:1.45;font-size:14px;white-space:pre-wrap}#message.ok{display:block;background:#edf8f0;color:#176534;border:1px solid #b9e1c5}#message.err{display:block;background:#fff1f0;color:#9f2520;border:1px solid #f0c4c1}#message.info{display:block;background:#eef4fb;color:#24496f;border:1px solid #cbdced}.note{margin-top:18px;color:var(--muted);font-size:12px;line-height:1.5;text-align:center}
+</style>
+</head>
+<body>
+<section class="panel">
+<header class="top"><h1>Cent RSETI Dhule</h1><p>Cash & Accounts Manager · Login Test</p></header>
+<main>
+<form id="loginForm">
+<div class="field"><label for="username">Username</label><input id="username" autocomplete="username" placeholder="e.g. director" required></div>
+<div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Enter your password" required></div>
+<button id="loginButton" type="submit">Login</button>
+</form>
+<div id="message" role="status" aria-live="polite"></div>
+<p class="note">This is a separate test page. It does not change or replace your existing Cash Accounts website. Never share your password.</p>
+</main></section>
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { getAuth, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import { getFirestore, doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+const firebaseConfig = {
+  apiKey: 'AIzaSyAeCINYHG-folXuWftTmR3KXomJ-J5gG1U',
+  authDomain: 'cent-rseti-dhule.firebaseapp.com',
+  projectId: 'cent-rseti-dhule',
+  storageBucket: 'cent-rseti-dhule.firebasestorage.app',
+  messagingSenderId: '445692063438',
+  appId: '1:445692063438:web:55883b45f6ce80a7c3aa9f'
+};
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const form = document.getElementById('loginForm');
+const button = document.getElementById('loginButton');
+const message = document.getElementById('message');
+function show(text, type='info') { message.textContent = text; message.className = type; }
+function friendlyError(error) {
+  const code = error?.code || '';
+  if (code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found')) return 'Username ya password sahi nahi hai. Dobara check karein.';
+  if (code.includes('unauthorized-domain')) return 'GitHub Pages domain Firebase Authentication mein authorize nahi hai. Firebase Console → Authentication → Settings → Authorized domains mein calltopradeep-ai.github.io add karein.';
+  if (code.includes('network-request-failed')) return 'Internet connection check karke phir koshish karein.';
+  return 'Login test abhi complete nahi hua. Error: ' + (error?.message || code || 'Unknown error');
+}
+form.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const username = document.getElementById('username').value.trim().toLowerCase();
+  const password = document.getElementById('password').value;
+  if (!/^[a-z0-9._-]{3,30}$/.test(username)) { show('Username 3–30 characters ka hona chahiye. Sirf a-z, 0-9, dot, underscore ya hyphen use karein.', 'err'); return; }
+  button.disabled = true; button.textContent = 'Checking…';
+  try {
+    const credential = await signInWithEmailAndPassword(auth, `${username}@cent-rseti-dhule.app`, password);
+    const profileRef = doc(db, 'users', credential.user.uid);
+    const profileSnap = await getDoc(profileRef);
+    if (!profileSnap.exists()) {
+      await signOut(auth);
+      show('Authentication login successful, lekin Firestore users profile nahi mila. UID aur users document ID check karein.', 'err');
+      return;
+    }
+    const profile = profileSnap.data();
+    if (profile.active !== true) {
+      await signOut(auth);
+      show('User profile inactive hai. Firebase Console mein active = true check karein.', 'err');
+      return;
+    }
+    if (profile.username !== username) {
+      await signOut(auth);
+      show('Profile username match nahi hua. Firestore mein username field check karein.', 'err');
+      return;
+    }
+    show(`Login successful!\nName: ${profile.displayName || username}\nRole: ${profile.role || 'not set'}\nStatus: Active\n\nYeh sirf login verification hai; abhi financial modules connect nahi hue hain.`, 'ok');
+    await signOut(auth);
+  } catch (error) {
+    show(friendlyError(error), 'err');
+  } finally {
+    button.disabled = false; button.textContent = 'Login';
+  }
+});
+</script>
+</body>
+</html>
